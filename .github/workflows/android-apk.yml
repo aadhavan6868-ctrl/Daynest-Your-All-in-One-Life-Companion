@@ -69,6 +69,12 @@ jobs:
           touch app/src/main/assets/public/cordova.js app/src/main/assets/public/cordova_plugins.js
           test -f app/src/main/assets/public/index.html
 
+      - name: Sync Daynest launcher icon assets into Android resources
+        run: |
+          if [ -d resources/android-res ]; then
+            cp -rf resources/android-res/. app/src/main/res/
+          fi
+
       - name: Build debug APK
         run: |
           sed -i 's/\r$//' gradlew
