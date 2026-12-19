@@ -1,0 +1,6 @@
+{
+  "name": "Daynest — Your All-in-One Life Companion",
+  "description": "Everything you need in one calm place to make daily life easier—workouts, progress charts, books & manhwa, calendar, habits, and cross-device sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

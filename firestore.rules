@@ -1,0 +1,151 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId;
+    }
+
+    function isValidSectionId(sectionId) {
+      return sectionId in ['gym', 'habits', 'books', 'calendar'];
+    }
+
+    function isValidSectionDoc(data, userId, sectionId) {
+      return data.keys().hasAll(['ownerId', 'section', 'data', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'section', 'data', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.section is string && data.section == sectionId
+        && isValidSectionId(data.section)
+        && data.data is map
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkoutSession(data, userId, sessionId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'workoutDayId', 'workoutDayName',
+          'date', 'completedAt', 'durationSec', 'totalVolumeKg',
+          'exercises', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'workoutDayId', 'workoutDayName',
+          'date', 'completedAt', 'durationSec', 'totalVolumeKg',
+          'exercises', 'notes', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.id is string && data.id == sessionId && isValidId(data.id)
+        && data.workoutDayId is string && data.workoutDayId.size() > 0 && data.workoutDayId.size() <= 128
+        && data.workoutDayName is string && data.workoutDayName.size() > 0 && data.workoutDayName.size() <= 120
+        && isValidDateKey(data.date)
+        && data.completedAt is string && data.completedAt.size() > 0 && data.completedAt.size() <= 40
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 86400
+        && data.totalVolumeKg is number && data.totalVolumeKg >= 0 && data.totalVolumeKg <= 1000000
+        && data.exercises is list && data.exercises.size() <= 60
+        && (data.exercises.size() == 0 || data.exercises[0] is map)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityMetric(data, userId, dateKey) {
+      return data.keys().hasAll([
+          'ownerId', 'date', 'steps', 'calories',
+          'activeMinutes', 'distanceMeters', 'source', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'date', 'steps', 'calories',
+          'activeMinutes', 'distanceMeters', 'source', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && isValidDateKey(data.date) && data.date == dateKey
+        && data.steps is number && data.steps >= 0 && data.steps <= 250000
+        && data.calories is number && data.calories >= 0 && data.calories <= 50000
+        && data.activeMinutes is number && data.activeMinutes >= 0 && data.activeMinutes <= 1440
+        && data.distanceMeters is number && data.distanceMeters >= 0 && data.distanceMeters <= 500000
+        && data.source is string && data.source in ['google-fit-csv', 'manual']
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/sections/{sectionId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(sectionId) && isValidSectionId(sectionId);
+      allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(sectionId)
+        && isValidSectionId(sectionId)
+        && isValidSectionDoc(incoming(), userId, sectionId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(sectionId)
+        && isValidSectionId(sectionId)
+        && isValidSectionDoc(incoming(), userId, sectionId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().section == existing().section
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['data', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(sectionId) && isValidSectionId(sectionId);
+    }
+
+    match /users/{userId}/workoutSessions/{sessionId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(sessionId);
+      allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(sessionId)
+        && isValidWorkoutSession(incoming(), userId, sessionId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(sessionId)
+        && isValidWorkoutSession(incoming(), userId, sessionId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'workoutDayId', 'workoutDayName', 'date', 'completedAt',
+          'durationSec', 'totalVolumeKg', 'exercises', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(sessionId);
+    }
+
+    match /users/{userId}/activityMetrics/{dateKey} {
+      allow get: if isVerifiedOwner(userId) && isValidDateKey(dateKey);
+      allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidDateKey(dateKey)
+        && isValidActivityMetric(incoming(), userId, dateKey)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidDateKey(dateKey)
+        && isValidActivityMetric(incoming(), userId, dateKey)
+        && incoming().ownerId == existing().ownerId
+        && incoming().date == existing().date
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'steps', 'calories', 'activeMinutes', 'distanceMeters', 'source', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidDateKey(dateKey);
+    }
+  }
+}

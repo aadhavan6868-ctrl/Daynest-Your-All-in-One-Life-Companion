@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Daynest</string>
+    <string name="title_activity_main">Daynest</string>
+    <string name="package_name">app.daynest.companion</string>
+    <string name="custom_url_scheme">app.daynest.companion</string>
+</resources>

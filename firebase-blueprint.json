@@ -1,0 +1,145 @@
+{
+  "entities": {
+    "UserSectionDoc": {
+      "title": "User Section Document",
+      "description": "Stores a single user-owned synced section state (gym, habits, books, or calendar) as native maps and arrays.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "section": {
+          "type": "string",
+          "enum": ["gym", "habits", "books", "calendar"]
+        },
+        "data": {
+          "type": "object",
+          "description": "Native Firestore map for section state."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "section", "data", "updatedAt"]
+    },
+    "WorkoutSession": {
+      "title": "Workout Session Log",
+      "description": "A completed workout session stored in a scalable per-user subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workoutDayId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "workoutDayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "totalVolumeKg": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "exercises": {
+          "type": "array",
+          "description": "Bounded list of logged exercises (max 60)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "workoutDayId",
+        "workoutDayName",
+        "date",
+        "completedAt",
+        "durationSec",
+        "totalVolumeKg",
+        "exercises",
+        "updatedAt"
+      ]
+    },
+    "ActivityMetric": {
+      "title": "Daily Activity Metric",
+      "description": "Daily steps, calories, active minutes, and distance imported from Google Fit / Takeout CSV or logged manually.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "steps": {
+          "type": "number"
+        },
+        "calories": {
+          "type": "number"
+        },
+        "activeMinutes": {
+          "type": "number"
+        },
+        "distanceMeters": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["google-fit-csv", "manual"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "date", "steps", "calories", "activeMinutes", "distanceMeters", "source", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/sections/{sectionId}": {
+      "schema": { "$ref": "#/entities/UserSectionDoc" },
+      "description": "Owner-only synced section documents (gym, habits, books, calendar)."
+    },
+    "/users/{userId}/workoutSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/WorkoutSession" },
+      "description": "Owner-only completed workout session logs."
+    },
+    "/users/{userId}/activityMetrics/{dateKey}": {
+      "schema": { "$ref": "#/entities/ActivityMetric" },
+      "description": "Owner-only daily activity metrics imported from Google Fit CSV or logged manually."
+    }
+  }
+}
