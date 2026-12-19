@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "sync:android": "npm run build && rm -rf app/src/main/assets/public && cp -r dist app/src/main/assets/public"
+    "sync:android": "npm run build && rm -rf app/src/main/assets/public && cp -r dist app/src/main/assets/public && touch app/src/main/assets/public/cordova.js app/src/main/assets/public/cordova_plugins.js"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",
