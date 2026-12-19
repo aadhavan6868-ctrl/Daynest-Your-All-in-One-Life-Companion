@@ -6,3 +6,21 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Android Gradle build outputs & local config
+.gradle/
+local.properties
+app/build/
+capacitor-android/build/
+capacitor-cordova-android-plugins/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.iml
+.idea/
+.cxx/
+.externalNativeBuild/
+captures/
+*.hprof
