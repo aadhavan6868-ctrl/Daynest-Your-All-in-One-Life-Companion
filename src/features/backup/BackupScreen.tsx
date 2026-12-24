@@ -4,6 +4,7 @@ import {
   Cloud,
   Copy,
   Download,
+  ExternalLink,
   LogOut,
   RefreshCw,
   RotateCcw,
@@ -13,7 +14,7 @@ import type { GymState } from '../gym/types';
 import type { HabitsState } from '../habits/types';
 import type { BooksState } from '../books/types';
 import type { CalendarState } from '../calendar/types';
-import type { User } from '../../services/firebase';
+import { isEmbeddedWebView, PUBLISHED_WEB_APP_URL, type User } from '../../services/firebase';
 import type { ActivityMetric } from '../../services/activityImport';
 import { CloudBackupService, type CloudBackupPayload } from '../../services/cloudBackupService';
 import { aiBridge } from '../../services/aiBridge';
@@ -202,8 +203,21 @@ export function BackupScreen({
         </div>
 
         {authError && (
-          <div className="rounded-xl px-4 py-2.5 text-xs bg-[#F8EDEC] text-[#7A4642] border border-[#EED7D4]">
-            {authError}
+          <div className="rounded-xl px-4 py-3 text-xs bg-[#F8EDEC] text-[#7A4642] border border-[#EED7D4] space-y-2">
+            <p className="leading-relaxed">{authError}</p>
+            {isEmbeddedWebView() && (
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <a
+                  href={PUBLISHED_WEB_APP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[34px] px-3 rounded-lg bg-[#FFFDF9] border border-[#EED7D4] text-[#5C4B42] font-medium inline-flex items-center gap-1.5 hover:bg-[#FAF5EE]"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open web app in browser</span>
+                </a>
+              </div>
+            )}
           </div>
         )}
       </section>

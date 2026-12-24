@@ -10,8 +10,11 @@ import {
   CalendarCheck,
   CalendarDays,
   Cloud,
+  Copy,
   Dumbbell,
+  ExternalLink,
   History,
+  X,
 } from 'lucide-react';
 import type {
   ExerciseEntry,
@@ -40,6 +43,10 @@ import { storage, STORAGE_KEYS } from './services/storage';
 import type { CloudBackupPayload } from './services/cloudBackupService';
 import type { ActivityMetric } from './services/activityImport';
 import {
+  completeRedirectSignIn,
+  formatAuthError,
+  isEmbeddedWebView,
+  PUBLISHED_WEB_APP_URL,
   signInWithGoogle,
   signOutGoogle,
   subscribeToAuth,
@@ -245,6 +252,11 @@ export default function App() {
   );
 
   useEffect(() => {
+    completeRedirectSignIn().catch((err) => {
+      console.error('Redirect sign-in failed:', err);
+      setAuthError(formatAuthError(err));
+    });
+
     const unsub = subscribeToAuth((signedInUser) => {
       setUser(signedInUser);
       if (signedInUser) {
@@ -303,14 +315,33 @@ export default function App() {
     setIsSigningIn(true);
     setAuthError(null);
     try {
-      await signInWithGoogle();
+      const { redirected } = await signInWithGoogle();
+      if (redirected) {
+        showToast('Redirecting to Google sign-in…');
+        return;
+      }
     } catch (err) {
       console.error('Sign in failed:', err);
-      setAuthError('Sign-in was cancelled or blocked. Please allow pop-ups and try again.');
+      setAuthError(formatAuthError(err));
     } finally {
       setIsSigningIn(false);
     }
-  }, []);
+  }, [showToast]);
+
+  const handleCopyWebAppLink = useCallback(async () => {
+    const targetUrl =
+      typeof window !== 'undefined' &&
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1'
+        ? window.location.origin
+        : PUBLISHED_WEB_APP_URL;
+    try {
+      await navigator.clipboard.writeText(targetUrl);
+      showToast('Copied Daynest link — open it in Chrome to sign in');
+    } catch {
+      showToast(targetUrl);
+    }
+  }, [showToast]);
 
   const handleSignOut = useCallback(async () => {
     try {
@@ -967,6 +998,49 @@ export default function App() {
           )}
         </div>
       </header>
+
+      {/* Global Sign-In Error Banner so header Sign-In never fails silently */}
+      {authError && !user && (
+        <div
+          role="alert"
+          className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-3"
+        >
+          <div className="rounded-2xl px-4 py-3 text-xs bg-[#F8EDEC] text-[#7A4642] border border-[#EED7D4] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <span className="leading-relaxed">{authError}</span>
+            <div className="flex items-center gap-2 shrink-0">
+              {isEmbeddedWebView() && (
+                <>
+                  <a
+                    href={PUBLISHED_WEB_APP_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[32px] px-3 rounded-lg bg-[#FFFDF9] border border-[#EED7D4] text-[#5C4B42] font-medium inline-flex items-center gap-1.5 hover:bg-[#FAF5EE]"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Open in browser</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleCopyWebAppLink}
+                    className="min-h-[32px] px-3 rounded-lg bg-[#FFFDF9] border border-[#EED7D4] text-[#5C4B42] font-medium inline-flex items-center gap-1.5 hover:bg-[#FAF5EE] cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy link</span>
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => setAuthError(null)}
+                aria-label="Dismiss sign-in message"
+                className="p-1 rounded-lg hover:bg-[#EED7D4]/50 text-[#7A4642] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main Content */}
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-28 sm:pt-7 sm:pb-28">
